@@ -2,8 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 
-const initialPeople = ["Aman", "Mohit"];
-const removedPeople = ["Riya", "Karan"];
+const initialPeople = ["Mohit"];
 
 const categories = [
   "Food",
@@ -23,32 +22,27 @@ function readStorage(key, fallback) {
   }
 }
 
-function getInitialPeople() {
-  const saved = readStorage("splitEasyPeople", initialPeople);
-
-  const filtered = saved.filter(
-    (person) =>
-      !removedPeople.some(
-        (removed) => removed.toLowerCase() === person.toLowerCase()
-      )
-  );
-
-  return filtered.length >= 2 ? filtered : initialPeople;
-}
-
 function App() {
-  const [people, setPeople] = useState(getInitialPeople);
+  const [people, setPeople] = useState(() => {
+    const saved = readStorage("splitEasyPeople", initialPeople);
+    return Array.isArray(saved) && saved.length
+      ? saved.filter((p) => typeof p === "string")
+      : initialPeople;
+  });
 
   const [expenses, setExpenses] = useState(() => {
     const saved = readStorage("splitEasyExpenses", []);
-
-    return saved.filter(
-      (item) =>
-        !removedPeople.some(
-          (removed) =>
-            removed.toLowerCase() === item.paidBy.toLowerCase()
+    return Array.isArray(saved)
+      ? saved.filter(
+          (item) =>
+            item &&
+            typeof item.paidBy === "string" &&
+            item.paidBy !== "Riya" &&
+            item.paidBy !== "Karan" &&
+            Number.isFinite(Number(item.amount)) &&
+            item.description
         )
-    );
+      : [];
   });
 
   const [dark, setDark] = useState(() =>
@@ -58,7 +52,7 @@ function App() {
   const [newPerson, setNewPerson] = useState("");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
-  const [paidBy, setPaidBy] = useState(initialPeople[0]);
+  const [paidBy, setPaidBy] = useState("Mohit");
   const [category, setCategory] = useState("Food");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
@@ -88,7 +82,7 @@ function App() {
   };
 
   const total = expenses.reduce(
-    (sum, item) => sum + item.amount,
+    (sum, item) => sum + Number(item.amount),
     0
   );
 
@@ -110,7 +104,7 @@ function App() {
   const balances = people.map((person) => {
     const paid = expenses
       .filter((item) => item.paidBy === person)
-      .reduce((sum, item) => sum + item.amount, 0);
+      .reduce((sum, item) => sum + Number(item.amount), 0);
 
     return {
       name: person,
@@ -138,48 +132,29 @@ function App() {
       return;
     }
 
-    if (
-      people.some(
-        (person) => person.toLowerCase() === name.toLowerCase()
-      )
-    ) {
+    if (people.some((p) => p.toLowerCase() === name.toLowerCase())) {
       notify("This member already exists");
       return;
     }
 
-    if (
-      removedPeople.some(
-        (person) => person.toLowerCase() === name.toLowerCase()
-      )
-    ) {
-      notify("This name is not allowed");
-      return;
-    }
-
-    setPeople([...people, name]);
+    setPeople((old) => [...old, name]);
     setPaidBy(name);
     setNewPerson("");
-
     notify(`${name} added successfully!`);
   };
 
   const removePerson = (name) => {
-    const hasExpenses = expenses.some(
-      (item) => item.paidBy === name
-    );
+    if (people.length <= 1) {
+      notify("At least one member is required");
+      return;
+    }
 
-    if (hasExpenses) {
+    if (expenses.some((item) => item.paidBy === name)) {
       notify("Delete this member's expenses first");
       return;
     }
 
-    if (people.length <= 2) {
-      notify("Keep at least 2 members in the group");
-      return;
-    }
-
-    const updated = people.filter((person) => person !== name);
-
+    const updated = people.filter((p) => p !== name);
     setPeople(updated);
 
     if (paidBy === name) {
@@ -212,19 +187,14 @@ function App() {
     };
 
     setExpenses((old) => [newExpense, ...old]);
-
     setDescription("");
     setAmount("");
     setCategory("Food");
-
     notify("Expense added successfully!");
   };
 
   const deleteExpense = (id) => {
-    setExpenses((old) =>
-      old.filter((item) => item.id !== id)
-    );
-
+    setExpenses((old) => old.filter((item) => item.id !== id));
     notify("Expense deleted");
   };
 
@@ -232,12 +202,11 @@ function App() {
     name,
     amount: expenses
       .filter((item) => item.category === name)
-      .reduce((sum, item) => sum + item.amount, 0),
+      .reduce((sum, item) => sum + Number(item.amount), 0),
   }));
 
   const largestCategory = categoryTotals.reduce(
-    (best, item) =>
-      item.amount > best.amount ? item : best,
+    (best, item) => item.amount > best.amount ? item : best,
     { name: "None", amount: 0 }
   );
 
@@ -246,24 +215,13 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">S</div>
-          <span>
-            Split<span className="brand-accent">Easy</span>
-          </span>
+          <span>Split<span className="brand-accent">Easy</span></span>
         </div>
 
         <p className="side-label">WORKSPACE</p>
-
-        <div className="side-link active">
-          <span>▦</span> Overview
-        </div>
-
-        <div className="side-link">
-          <span>♧</span> Group expenses
-        </div>
-
-        <div className="side-link">
-          <span>⇄</span> Balances
-        </div>
+        <div className="side-link active"><span>▦</span> Overview</div>
+        <div className="side-link"><span>♧</span> Group expenses</div>
+        <div className="side-link"><span>⇄</span> Balances</div>
 
         <div className="sidebar-bottom">
           <div className="help-card">
@@ -275,8 +233,8 @@ function App() {
           <div className="profile">
             <div className="profile-avatar">M</div>
             <div>
-              <strong>My Workspace</strong>
-              <span>Personal group</span>
+              <strong>Mohit</strong>
+              <span>Personal workspace</span>
             </div>
           </div>
         </div>
@@ -290,33 +248,22 @@ function App() {
           </div>
 
           <div className="top-actions">
-            <button
-              className="theme-button"
-              onClick={() => setDark(!dark)}
-              title="Toggle theme"
-            >
+            <button className="theme-button" onClick={() => setDark(!dark)}>
               {dark ? "☀ Light mode" : "☾ Dark mode"}
             </button>
-
             <div className="top-avatar">M</div>
           </div>
         </header>
 
         <section className="welcome-banner">
           <div>
-            <span className="welcome-tag">
-              ✦ YOUR MONEY, ORGANIZED
-            </span>
-
+            <span className="welcome-tag">✦ YOUR MONEY, ORGANIZED</span>
             <h1>
               Good things happen
               <br />
               when we <span>split together.</span>
             </h1>
-
-            <p>
-              Track group expenses, share costs and stay on top of every rupee.
-            </p>
+            <p>Track group expenses, share costs and stay on top of every rupee.</p>
           </div>
 
           <div className="banner-art">
@@ -331,7 +278,6 @@ function App() {
               <span>Total group spending</span>
               <span className="stat-icon">₹</span>
             </div>
-
             <h2>{formatMoney(total)}</h2>
             <p>↗ All recorded expenses</p>
           </div>
@@ -341,7 +287,6 @@ function App() {
               <span>Group members</span>
               <span className="stat-icon purple">♧</span>
             </div>
-
             <h2>{people.length}</h2>
             <p>People sharing expenses</p>
           </div>
@@ -351,7 +296,6 @@ function App() {
               <span>Equal share</span>
               <span className="stat-icon green">⇄</span>
             </div>
-
             <h2>{formatMoney(share)}</h2>
             <p>Per member contribution</p>
           </div>
@@ -361,11 +305,7 @@ function App() {
               <span>Largest category</span>
               <span className="stat-icon orange">◈</span>
             </div>
-
-            <h2 className="category-stat">
-              {largestCategory.name}
-            </h2>
-
+            <h2 className="category-stat">{largestCategory.name}</h2>
             <p>{formatMoney(largestCategory.amount)} spent</p>
           </div>
         </section>
@@ -377,7 +317,6 @@ function App() {
                 <p className="section-label">YOUR PEOPLE</p>
                 <h3>Group members</h3>
               </div>
-
               <span className="pill">{people.length} / 6</span>
             </div>
 
@@ -387,19 +326,19 @@ function App() {
                   <div className={`member-avatar color-${index % 5}`}>
                     {person.charAt(0).toUpperCase()}
                   </div>
-
                   <div className="member-name">
                     <strong>{person}</strong>
-                    <span>Group member</span>
+                    <span>{person === "Mohit" ? "Workspace owner" : "Group member"}</span>
                   </div>
-
-                  <button
-                    className="remove-member"
-                    onClick={() => removePerson(person)}
-                    title={`Remove ${person}`}
-                  >
-                    ×
-                  </button>
+                  {person !== "Mohit" && (
+                    <button
+                      className="remove-member"
+                      onClick={() => removePerson(person)}
+                      title={`Remove ${person}`}
+                    >
+                      ×
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -411,15 +350,10 @@ function App() {
                 placeholder="Add a friend's name"
                 maxLength={30}
               />
-
-              <button disabled={people.length >= 6}>
-                + Add
-              </button>
+              <button disabled={people.length >= 6}>+ Add</button>
             </form>
 
-            <p className="helper-text">
-              Add between 2 and 6 members.
-            </p>
+            <p className="helper-text">Add up to 6 members to your group.</p>
           </div>
 
           <div className="card add-card">
@@ -428,13 +362,11 @@ function App() {
                 <p className="section-label">NEW TRANSACTION</p>
                 <h3>Add an expense</h3>
               </div>
-
               <span className="pill purple-pill">＋ New</span>
             </div>
 
             <form className="expense-form" onSubmit={addExpense}>
               <label>Expense description</label>
-
               <input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -445,7 +377,6 @@ function App() {
               <div className="form-two">
                 <div>
                   <label>Amount (₹)</label>
-
                   <input
                     type="number"
                     min="0.01"
@@ -459,35 +390,20 @@ function App() {
 
                 <div>
                   <label>Category</label>
-
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    {categories.map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
+                  <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                    {categories.map((item) => <option key={item}>{item}</option>)}
                   </select>
                 </div>
               </div>
 
               <label>Paid by</label>
-
-              <select
-                value={paidBy}
-                onChange={(e) => setPaidBy(e.target.value)}
-                required
-              >
+              <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
                 {people.map((person) => (
-                  <option key={person} value={person}>
-                    {person}
-                  </option>
+                  <option key={person} value={person}>{person}</option>
                 ))}
               </select>
 
-              <button className="submit-button" type="submit">
-                + Add expense
-              </button>
+              <button className="submit-button" type="submit">+ Add expense</button>
             </form>
           </div>
         </section>
@@ -498,7 +414,6 @@ function App() {
               <p className="section-label">TRANSACTION HISTORY</p>
               <h3>Recent expenses</h3>
             </div>
-
             <span className="pill">{expenses.length} total</span>
           </div>
 
@@ -509,34 +424,17 @@ function App() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
+            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option>All</option>
-
-              {categories.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
+              {categories.map((item) => <option key={item}>{item}</option>)}
             </select>
           </div>
 
           {filteredExpenses.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">₹</div>
-
-              <h3>
-                {expenses.length
-                  ? "No matching expenses"
-                  : "No expenses yet"}
-              </h3>
-
-              <p>
-                {expenses.length
-                  ? "Try another search or category."
-                  : "Add your first expense to get started."}
-              </p>
+              <h3>{expenses.length ? "No matching expenses" : "No expenses yet"}</h3>
+              <p>{expenses.length ? "Try another search or category." : "Add your first expense to get started."}</p>
             </div>
           ) : (
             <div className="expense-table">
@@ -552,32 +450,15 @@ function App() {
                 <div className="table-row" key={item.id}>
                   <div className="expense-description">
                     <div className="expense-symbol">₹</div>
-
                     <div>
                       <strong>{item.description}</strong>
-
-                      <span>
-                        {new Date(item.date).toLocaleDateString("en-IN")}
-                      </span>
+                      <span>{new Date(item.date).toLocaleDateString("en-IN")}</span>
                     </div>
                   </div>
-
-                  <span className="category-badge">
-                    {item.category}
-                  </span>
-
+                  <span className="category-badge">{item.category}</span>
                   <span className="paid-name">{item.paidBy}</span>
-
-                  <strong className="amount-cell">
-                    {formatMoney(item.amount)}
-                  </strong>
-
-                  <button
-                    className="delete-button"
-                    onClick={() => deleteExpense(item.id)}
-                  >
-                    Delete
-                  </button>
+                  <strong className="amount-cell">{formatMoney(Number(item.amount))}</strong>
+                  <button className="delete-button" onClick={() => deleteExpense(item.id)}>Delete</button>
                 </div>
               ))}
             </div>
@@ -590,7 +471,6 @@ function App() {
               <p className="section-label">FINANCIAL SUMMARY</p>
               <h3>Who owes whom?</h3>
             </div>
-
             <span className="pill green-pill">Live balances</span>
           </div>
 
@@ -601,7 +481,6 @@ function App() {
                   <div className="member-avatar">
                     {person.name.charAt(0).toUpperCase()}
                   </div>
-
                   <div>
                     <strong>{person.name}</strong>
                     <span>Paid {formatMoney(person.paid)}</span>
@@ -609,22 +488,13 @@ function App() {
                 </div>
 
                 <div className="balance-value">
-                  <strong
-                    className={
-                      person.balance > 0.005
-                        ? "positive"
-                        : person.balance < -0.005
-                        ? "negative"
-                        : ""
-                    }
-                  >
+                  <strong className={person.balance > 0.005 ? "positive" : person.balance < -0.005 ? "negative" : ""}>
                     {person.balance > 0.005
                       ? `Gets ${formatMoney(person.balance)}`
                       : person.balance < -0.005
                       ? `Owes ${formatMoney(Math.abs(person.balance))}`
                       : "Settled"}
                   </strong>
-
                   <span>Equal share: {formatMoney(share)}</span>
                 </div>
               </div>
@@ -639,12 +509,8 @@ function App() {
         <footer className="footer">
           <div className="brand">
             <div className="brand-icon small-brand">S</div>
-
-            <span>
-              Split<span className="brand-accent">Easy</span>
-            </span>
+            <span>Split<span className="brand-accent">Easy</span></span>
           </div>
-
           <p>Made with care. Spend together, stress less. ✦</p>
         </footer>
       </main>
