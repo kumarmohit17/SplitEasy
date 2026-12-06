@@ -4,7 +4,9 @@ A simple and interactive expense-splitting app built using React and JavaScript.
 
 ## 🚀 Live Demo
 
-[Click here to use SplitEasy](PASTE_YOUR_NETLIFY_URL_HERE)
+## 🚀 Live Demo
+
+[Click here to use SplitEasy](https://YOUR-ACTUAL-NETLIFY-URL)
 
 ## Features
 - Add and manage members
